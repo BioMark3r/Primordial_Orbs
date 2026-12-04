@@ -4094,7 +4094,7 @@ function PlayerPanel(props: {
         </div>
       )}
 
-      <div className="player-panel__slots">
+      <div className={`player-panel__slots${props.planetSlots.length > 6 ? " player-panel__slots--wide" : ""}`}>
         {props.planetSlots.map((s, i) => {
           const locked = props.locked[i];
           const clickable = !!props.onClickSlot;
@@ -4151,7 +4151,7 @@ function PlayerPanel(props: {
                   {s ? (
                     <OrbToken
                       orb={s}
-                      size="slot"
+                      size={props.planetSlots.length > 6 ? "md" : "slot"}
                       selected={waterPick}
                       disabled={locked}
                       title={orbTooltip(s)}
