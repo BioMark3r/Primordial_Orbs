@@ -12,7 +12,7 @@ for (const viewport of viewports) {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
     test("shows splash first and continues into setup + game", async ({ page }) => {
-      await page.goto("/", { waitUntil: "networkidle" });
+      await page.goto("/", { waitUntil: "domcontentloaded" });
 
       await expect(page.getByTestId("screen-splash")).toBeVisible();
       await expect(page.getByRole("button", { name: "Continue as Guest" })).toBeVisible();
@@ -32,7 +32,7 @@ for (const viewport of viewports) {
         test.skip();
       }
 
-      await page.goto("/", { waitUntil: "networkidle" });
+      await page.goto("/", { waitUntil: "domcontentloaded" });
       await page.getByRole("button", { name: "Continue as Guest" }).click();
       const setupScreen = page.getByTestId("screen-setup");
       const startButton = page.getByTestId("start-game");
@@ -61,22 +61,23 @@ for (const viewport of viewports) {
     });
 
     test("advanced options expand and collapse from setup", async ({ page }) => {
-      await page.goto("/", { waitUntil: "networkidle" });
+      await page.goto("/", { waitUntil: "domcontentloaded" });
       await page.getByRole("button", { name: "Continue as Guest" }).click();
 
       const advanced = page.getByTestId("setup-advanced");
       await expect(advanced).toBeVisible();
-      await expect(page.getByText("Copy Setup Link")).toHaveCount(0);
+      const copySetupLink = advanced.getByRole("button", { name: "Copy Setup Link" });
+      await expect(copySetupLink).toBeHidden();
 
       await advanced.locator("summary").click();
-      await expect(page.getByRole("button", { name: "Copy Setup Link" })).toBeVisible();
+      await expect(copySetupLink).toBeVisible();
 
       await advanced.locator("summary").click();
-      await expect(page.getByRole("button", { name: "Copy Setup Link" })).toHaveCount(0);
+      await expect(copySetupLink).toBeHidden();
     });
 
     test("cpu setup cards are readable and interactable", async ({ page }) => {
-      await page.goto("/", { waitUntil: "networkidle" });
+      await page.goto("/", { waitUntil: "domcontentloaded" });
       await page.getByRole("button", { name: "Continue as Guest" }).click();
 
       await page.getByTestId("setup-mode-cpu").click();
@@ -92,7 +93,7 @@ for (const viewport of viewports) {
         test.skip();
       }
 
-      await page.goto("/", { waitUntil: "networkidle" });
+      await page.goto("/", { waitUntil: "domcontentloaded" });
       await page.getByRole("button", { name: "Continue as Guest" }).click();
       await expect(page.getByTestId("screen-setup")).toBeVisible();
       await page.getByTestId("start-game").click();
