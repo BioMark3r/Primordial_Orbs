@@ -44,7 +44,7 @@ function buildValidationContext(state: GameState, player: 0 | 1): ValidationCont
     playsRemaining: state.counters.playsRemaining,
     impactsRemaining: state.counters.impactsRemaining,
     abilitiesEnabled: (p: 0 | 1) => abilitiesEnabled(state, p),
-    handSizeLimit: DEFAULT_HAND_SIZE_LIMIT,
+    handSizeLimit: state.handCap ?? DEFAULT_HAND_SIZE_LIMIT,
   };
 }
 
@@ -103,7 +103,7 @@ export function listValidImpacts(state: GameState, player: 0 | 1, target: 0 | 1)
 
 function pickDiscardIndex(state: GameState, player: 0 | 1): number | null {
   const hand = state.players[player].hand;
-  if (hand.length <= DEFAULT_HAND_SIZE_LIMIT) return null;
+  if (hand.length <= (state.handCap ?? DEFAULT_HAND_SIZE_LIMIT)) return null;
 
   const noImpactsLeft = state.counters.impactsRemaining <= 0;
   if (noImpactsLeft) {
@@ -310,12 +310,9 @@ export function chooseNextIntentEasy(state: GameState, aiPlayer: 0 | 1): ActionI
   if (state.active !== aiPlayer || state.phase === "GAME_OVER") return null;
 
   if (state.phase === "DRAW") {
-    return validateIntent(state, { type: "DRAW_2" }, ctx).ok ? { type: "DRAW_2" } : null;
-  }
-
-  if (state.phase === "PLAY" && state.players[aiPlayer].hand.length > DEFAULT_HAND_SIZE_LIMIT) {
     const discardIndex = pickDiscardIndex(state, aiPlayer);
     if (discardIndex !== null) return { type: "DISCARD_FROM_HAND", handIndex: discardIndex };
+    return validateIntent(state, { type: "DRAW_2" }, ctx).ok ? { type: "DRAW_2" } : null;
   }
 
   if (state.phase === "PLAY") {
@@ -366,12 +363,9 @@ export function chooseNextIntentByDifficulty(
   if (state.active !== aiPlayer || state.phase === "GAME_OVER") return null;
 
   if (state.phase === "DRAW") {
-    return validateIntent(state, { type: "DRAW_2" }, ctx).ok ? { type: "DRAW_2" } : null;
-  }
-
-  if (state.phase === "PLAY" && state.players[aiPlayer].hand.length > DEFAULT_HAND_SIZE_LIMIT) {
     const discardIndex = pickDiscardIndex(state, aiPlayer);
     if (discardIndex !== null) return { type: "DISCARD_FROM_HAND", handIndex: discardIndex };
+    return validateIntent(state, { type: "DRAW_2" }, ctx).ok ? { type: "DRAW_2" } : null;
   }
 
   if (difficulty === "EASY") return chooseNextIntentEasy(state, aiPlayer);
