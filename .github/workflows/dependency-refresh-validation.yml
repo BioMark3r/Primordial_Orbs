@@ -24,13 +24,10 @@ jobs:
         env:
           TRACK: ${{ matrix.track }}
         run: |
-          if [ "$TRACK" = tooling ]; then
-            npm pkg delete devDependencies.eslint-plugin-react devDependencies.eslint-plugin-react-hooks
-            rm package-lock.json
-            npm install --package-lock-only --ignore-scripts --save-dev 'vite@^8' '@vitejs/plugin-react@^6' 'vitest@^5' '@vitest/ui@^5' '@vitest/coverage-v8@^5' 'eslint@^10' '@eslint/js@^10' 'typescript-eslint@^8' 'globals@^17' 'jsdom@^28' 'tsx@^4'
-            npm pkg set 'scripts.playtest:balance=tsx scripts/playtest-balance.ts'
-          fi
-          npm audit fix --package-lock-only --ignore-scripts || test "$?" = 1
+          npm pkg delete devDependencies.eslint-plugin-react devDependencies.eslint-plugin-react-hooks
+          npm pkg set 'devDependencies.vite=^8' 'devDependencies.@vitejs/plugin-react=^6' 'devDependencies.vitest=^5' 'devDependencies.@vitest/ui=^5' 'devDependencies.@vitest/coverage-v8=^5' 'devDependencies.eslint=^10' 'devDependencies.@eslint/js=^10' 'devDependencies.typescript-eslint=^8' 'devDependencies.globals=^17' 'devDependencies.jsdom=^28' 'devDependencies.tsx=^4' 'scripts.playtest:balance=tsx scripts/playtest-balance.ts'
+          rm package-lock.json
+          npx --yes npm@11 install --package-lock-only --ignore-scripts --no-audit
       - name: Export candidate locks
         run: |
           npm audit --json > candidate-audit.json || test "$?" = 1
