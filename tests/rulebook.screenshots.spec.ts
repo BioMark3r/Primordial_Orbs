@@ -5,6 +5,8 @@ import path from "node:path";
 const OUTPUT_DIR = path.join("public", "rulebook");
 
 test("capture rulebook screenshots", async ({ page }) => {
+  page.setDefaultTimeout(10_000);
+  await page.addInitScript(() => localStorage.setItem("primordial_orbs_tutorial_seen_v1", "1"));
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 
   await page.setViewportSize({ width: 1365, height: 768 });
