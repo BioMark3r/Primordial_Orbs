@@ -25,6 +25,7 @@ async function gotoSetup(page: Page) {
 }
 
 async function gotoStableDemo(page: Page) {
+  await page.addInitScript(() => localStorage.setItem("primordial_orbs_tutorial_seen_v1", "1"));
   await page.goto("/?demo=1&shots=1", { waitUntil: "domcontentloaded" });
   await page.addStyleTag({
     content: "*, *::before, *::after { animation: none !important; transition: none !important; }",
@@ -318,7 +319,7 @@ for (const viewport of viewports) {
       } else {
         await expect(page.getByTestId("player-panel-1")).toHaveScreenshot(`player-panel-1-${viewport.name}.png`);
       }
-      await expect(page.getByTestId("screen-game")).toHaveScreenshot(`screen-game-${viewport.name}.png`);
+      await expect(page).toHaveScreenshot(`screen-game-${viewport.name}.png`);
     });
 
     test("renders element sprite assets (no generic orb sprite)", async ({ page }) => {
