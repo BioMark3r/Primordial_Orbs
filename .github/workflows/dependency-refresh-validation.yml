@@ -1,0 +1,46 @@
+name: Dependency refresh validation
+on:
+  push:
+    branches: [codex/dependency-refresh-validation]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        track: [compatible, tooling]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Audit merged baseline
+        run: |
+          npm audit --json > baseline-audit.json || test "$?" = 1
+          node -e 'const a=require("./baseline-audit.json"); if (!a.metadata) process.exit(1); console.log(JSON.stringify({summary:a.metadata.vulnerabilities, findings:Object.values(a.vulnerabilities).map(({name,severity,range,fixAvailable})=>({name,severity,range,fixAvailable}))}))'
+      - name: Refresh packages
+        env:
+          TRACK: ${{ matrix.track }}
+        run: |
+          if [ "$TRACK" = tooling ]; then
+            npm install --package-lock-only --ignore-scripts --save-dev 'vite@^8' '@vitejs/plugin-react@^6' 'vitest@^4' '@vitest/ui@^4' '@vitest/coverage-v8@^4' 'eslint@^10' '@eslint/js@^10' 'typescript-eslint@^8' 'globals@^17' 'jsdom@^28' 'eslint-plugin-react@^7' 'eslint-plugin-react-hooks@^7' 'tsx@^4'
+            npm pkg set 'scripts.playtest:balance=tsx scripts/playtest-balance.ts'
+          fi
+          npm audit fix --package-lock-only --ignore-scripts || test "$?" = 1
+      - name: Export candidate locks
+        run: |
+          npm audit --json > candidate-audit.json || test "$?" = 1
+          node -e 'const a=require("./candidate-audit.json"); if (!a.metadata) process.exit(1); console.log(JSON.stringify({summary:a.metadata.vulnerabilities, findings:Object.values(a.vulnerabilities).map(({name,severity,range,fixAvailable})=>({name,severity,range,fixAvailable}))}))'
+          for file in package.json package-lock.json; do
+            gzip -n -c "$file" | base64 -w 4000 | sed "s|^|LOCK-DATA $file |"
+          done
+      - run: npm ci --no-audit
+      - run: npm run lint
+      - run: npm test
+      - run: npm run coverage
+      - run: npm run build
+      - name: Exercise balance script runner
+        if: matrix.track == 'tooling'
+        run: npm run playtest:balance -- 7
