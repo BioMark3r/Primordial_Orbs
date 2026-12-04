@@ -98,4 +98,4 @@ Use `.env.example` as a safe template, and never commit `.env.local`.
 
 ## ✅ Verify Local Setup Checklist
 
-For a quick health check of Docker, Supabase, frontend, and local env vars, use the root checklist: [README.md → Verify Local Setup](../README.md#-verify-local-setup).
+For a quick health check of Docker, Supabase, frontend, and local env vars, use the root checklist: [Verify Optional Supabase Setup](../README.md#verify-optional-supabase-setup).

@@ -82,53 +82,28 @@ Confirm script names in the root `package.json` (`dev:db`, `dev:db:stop`, `dev:a
 
 ---
 
-## 🚀 Getting Started
+## Local Play Without a Backend
 
-### Install
-```bash
-npm install
-```
+Use Node.js 22.12 or later in the Node 22 line and run these commands from the repository root. Leave `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` unset in your shell and in any root `.env*` files so the frontend skips the backend status check. Guest hotseat and CPU matches run in the browser without Docker, Supabase, or an account. The initial dependency install requires registry access or an existing npm cache.
 
-### Run locally
-```bash
-npm run dev
-```
-
-Open:
-```
-http://localhost:5173
-```
-
----
-
-## 🏭 Production Build & Packaging
-
-Build a production bundle:
-
-```bash
+```sh
+npm ci
 npm run build
+npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 ```
 
-Preview the production bundle locally:
+Open [http://127.0.0.1:4173](http://127.0.0.1:4173), choose **Continue as Guest**, then start **Local Hotseat** or **vs Computer**. The production output is in `dist/` and is served over HTTP. To check a repeatable board, open [the deterministic demo](http://127.0.0.1:4173/?demo=1&shots=1).
 
-```bash
-npm run preview
-```
+For live development, run `npm run dev -- --host 127.0.0.1 --port 5173 --strictPort` and open [http://127.0.0.1:5173](http://127.0.0.1:5173).
 
-Build and run the production Docker image:
+## Optional Docker Packaging
 
-```bash
+```sh
 make web-docker-build
 make web-docker-run
 ```
 
-The containerized app is served at `http://localhost:8080`.
-
-- Nginx serves the built `dist` output.
-- SPA routes fall back to `index.html`.
-- Hashed assets under `/assets/` are sent with long-lived immutable cache headers.
-- `index.html` is intentionally not long-cached to prevent stale deployments.
-- CI validates dependency install, optional lint/tests, production build, and Docker image build.
+Nginx serves the production bundle at [http://localhost:8080](http://localhost:8080), with SPA fallback and immutable caching for hashed assets.
 
 ---
 
@@ -284,9 +259,9 @@ TBD
 
 ---
 
-## ✅ Verify Local Setup
+## Verify Optional Supabase Setup
 
-Use this quick checklist after setup to confirm your local environment is healthy.
+Use this checklist when developing with the optional Supabase backend.
 
 ### 1️⃣ Docker is running
 
