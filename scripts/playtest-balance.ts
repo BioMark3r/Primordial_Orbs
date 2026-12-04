@@ -3,6 +3,7 @@ import {
   listValidColonizePlacements,
   listValidTerraformPlacements,
 } from "../src/ai/basicAi";
+import { MAX_PLANET_SLOTS, MIN_PLANET_SLOTS, MVP_PLANET_SLOTS } from "../src/engine/constants";
 import { reducer } from "../src/engine/reducer";
 import { newGame } from "../src/engine/setup";
 import type { Core, GameState } from "../src/engine/types";
@@ -10,9 +11,9 @@ import type { Core, GameState } from "../src/engine/types";
 const cores: Core[] = ["LAND", "WATER", "ICE", "LAVA", "GAS"];
 const seedsPerMatchup = 20;
 const turnLimit = 120;
-const coreSize = Number(process.argv[2] ?? 6);
-if (!Number.isInteger(coreSize) || coreSize < 4 || coreSize > 8) {
-  throw new Error("Pass a core size from 4 to 8.");
+const coreSize = Number(process.argv[2] ?? MVP_PLANET_SLOTS);
+if (!Number.isInteger(coreSize) || coreSize < MIN_PLANET_SLOTS || coreSize > MAX_PLANET_SLOTS) {
+  throw new Error(`Pass a core size from ${MIN_PLANET_SLOTS} to ${MAX_PLANET_SLOTS}.`);
 }
 
 function playMatch(coreP0: Core, coreP1: Core, seed: number) {
