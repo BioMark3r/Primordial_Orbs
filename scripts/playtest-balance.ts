@@ -10,9 +10,13 @@ import type { Core, GameState } from "../src/engine/types";
 const cores: Core[] = ["LAND", "WATER", "ICE", "LAVA", "GAS"];
 const seedsPerMatchup = 20;
 const turnLimit = 120;
+const coreSize = Number(process.argv[2] ?? 6);
+if (!Number.isInteger(coreSize) || coreSize < 4 || coreSize > 8) {
+  throw new Error("Pass a core size from 4 to 8.");
+}
 
 function playMatch(coreP0: Core, coreP1: Core, seed: number) {
-  let state = newGame("VS_AI", coreP0, coreP1, seed);
+  let state = newGame("VS_AI", coreP0, coreP1, seed, { coreSize });
   let checkedTurn = 0;
   let turnsWithoutPlacement = 0;
 
@@ -86,5 +90,5 @@ const results = cores.flatMap((first) => cores.map((second) => {
   };
 }));
 
-console.log(`Hard Balanced CPU mirror matches. ${seedsPerMatchup} seeds per ordered matchup, ${turnLimit}-turn cap.`);
+console.log(`Hard Balanced CPU mirror matches with ${coreSize} planet slots. ${seedsPerMatchup} seeds per ordered matchup, ${turnLimit}-turn cap.`);
 console.table(results);
