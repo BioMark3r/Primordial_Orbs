@@ -1029,9 +1029,10 @@ export default function App() {
     }
   }, [lastActionEvent, state.active, tutorialIndex, tutorialMode, tutorialOpen]);
 
-  const impactPreviewIndex =
-    hoveredImpactIndex ??
-    (selected.kind === "HAND" && selected.orb.kind === "IMPACT" ? selected.handIndex : null);
+  const selectedImpactIndex =
+    selected.kind === "HAND" && selected.orb.kind === "IMPACT" ? selected.handIndex : null;
+  const impactPreviewIndex = selectedImpactIndex ?? hoveredImpactIndex;
+  const impactPreviewTarget = selectedImpactIndex !== null && impactTarget === "SELF" ? active : other;
 
   const hoveredImpactPreview: ImpactPreview | null = useMemo(() => {
     if (screen !== "GAME") return null;
@@ -1039,12 +1040,12 @@ export default function App() {
     if (impactPreviewIndex !== null) {
       const orb = activeHand[impactPreviewIndex];
       if (orb?.kind === "IMPACT") {
-        return computeImpactPreview(state, orb.i, active, other);
+        return computeImpactPreview(state, orb.i, active, impactPreviewTarget);
       }
     }
 
     return null;
-  }, [active, activeHand, impactPreviewIndex, other, screen, state]);
+  }, [active, activeHand, impactPreviewIndex, impactPreviewTarget, screen, state]);
 
   useEffect(() => {
     if (!isMobileLayout) return;
