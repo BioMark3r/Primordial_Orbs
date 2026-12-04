@@ -1,6 +1,9 @@
 import type { Colonize, Terraform } from "./types";
 
-export const MVP_PLANET_SLOTS = 6;
+// Ascension requires four colonization types and three Terraform types to place High-Tech.
+export const MIN_PLANET_SLOTS = 7;
+export const MAX_PLANET_SLOTS = 8;
+export const MVP_PLANET_SLOTS = MAX_PLANET_SLOTS;
 export const MVP_TERRAFORM_MIN = 3;
 export const HAND_CAP = 3;
 export const DRAW_N = 2;

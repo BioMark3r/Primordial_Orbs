@@ -1,3 +1,4 @@
+import { reducer } from "../../engine/reducer";
 import type { GameState, Impact } from "../../engine/types";
 
 export type ImpactPreview = {
@@ -156,4 +157,30 @@ export function computeImpactPreview(
     solarFlareActive,
     summary,
   };
+}
+
+/** Simulate the real play so the preview follows redirects and other passives. */
+export function describeImpactOutcome(state: GameState, handIndex: number, target: 0 | 1): string | null {
+  const resolved = reducer(state, { type: "PLAY_IMPACT", handIndex, target });
+  if (resolved === state) return null;
+
+  const redirected = !state.players[target].abilities.hightech_redirect_used &&
+    resolved.players[target].abilities.hightech_redirect_used;
+  const affected = redirected ? state.active : target;
+  const before = state.players[affected];
+  const after = resolved.players[affected];
+  const changedSlots = before.planet.slots.filter((orb, index) => {
+    const nextOrb = after.planet.slots[index];
+    if (orb?.kind === "TERRAFORM") return nextOrb?.kind !== orb.kind || nextOrb.t !== orb.t;
+    if (orb?.kind === "COLONIZE") return nextOrb?.kind !== orb.kind || nextOrb.c !== orb.c;
+    return (orb ?? null) !== (nextOrb ?? null);
+  }).length;
+  const effects: string[] = [];
+  if (changedSlots > 0) effects.push(`${changedSlots} planet ${changedSlots === 1 ? "slot changes" : "slots change"}`);
+  if (after.abilities.disabled_until_turn !== before.abilities.disabled_until_turn) {
+    effects.push(`abilities disabled through turn ${after.abilities.disabled_until_turn}`);
+  }
+
+  const label = `Player ${affected + 1}`;
+  return `${redirected ? "High-Tech redirects to " : ""}${label}: ${effects.join(" · ") || "no planet or ability damage"}`;
 }

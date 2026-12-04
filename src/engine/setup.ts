@@ -1,5 +1,5 @@
 import type { Core, GameState, Orb, PlayerState } from "./types";
-import { IMPACT_CAP, HAND_CAP, MVP_PLANET_SLOTS, PLAY_CAP } from "./constants";
+import { IMPACT_CAP, HAND_CAP, MAX_PLANET_SLOTS, MIN_PLANET_SLOTS, MVP_PLANET_SLOTS, PLAY_CAP } from "./constants";
 import { mulberry32, shuffleInPlace } from "./rng";
 import { resetRoundFlags } from "./impacts";
 
@@ -50,7 +50,10 @@ export function newGame(
   const bag = shuffleInPlace(makeBag(), rnd);
 
   const handCap = Math.max(2, Math.min(7, Math.trunc(options?.handCap ?? HAND_CAP)));
-  const coreSize = Math.max(4, Math.min(8, Math.trunc(options?.coreSize ?? MVP_PLANET_SLOTS)));
+  const requestedCoreSize = options?.coreSize ?? MVP_PLANET_SLOTS;
+  const coreSize = Number.isFinite(requestedCoreSize)
+    ? Math.max(MIN_PLANET_SLOTS, Math.min(MAX_PLANET_SLOTS, Math.trunc(requestedCoreSize)))
+    : MVP_PLANET_SLOTS;
 
   let state: GameState = {
     mode,

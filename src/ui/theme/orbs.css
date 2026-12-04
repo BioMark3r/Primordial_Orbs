@@ -396,3 +396,14 @@ button:hover > .orb::after {
   transform: none !important;
   transition: none !important;
 }
+
+/* Rim patterns identify categories even where they share a sprite palette. */
+.orb--terraform .orb__ring { border-width: 2px; }
+.orb--colonize .orb__ring { border-width: 2px; border-style: dashed; }
+.orb--impact .orb__ring { border-width: 3px; border-style: double; }
+.orb:not(.orb--hovered):not(.orb--selected):not(.orb--animate-in):not(.orb--burst) {
+  animation: none;
+}
+.orb:not(.orb--hovered):not(.orb--selected) .orb__shell {
+  animation: none;
+}

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import logoUrl from "./assets/logo.png";
 import type { Action, Core, GameState, Impact, Mode, Orb } from "./engine/types";
 import { reducer } from "./engine/reducer";
+import { MAX_PLANET_SLOTS, MIN_PLANET_SLOTS } from "./engine/constants";
 import { newGame } from "./engine/setup";
 import { OrbToken } from "./ui/components/OrbToken";
 import { ArenaView } from "./ui/components/ArenaView";
@@ -14,7 +15,7 @@ import { MenuButton } from "./ui/components/MenuButton";
 import { MenuItem } from "./ui/components/MenuItem";
 import { beginPendingImpactDiff, resolvePendingDiff } from "./ui/utils/pendingDiff";
 import type { PendingDiff } from "./ui/utils/pendingDiff";
-import { computeImpactPreview } from "./ui/utils/impactPreview";
+import { computeImpactPreview, describeImpactOutcome } from "./ui/utils/impactPreview";
 import type { ImpactPreview } from "./ui/utils/impactPreview";
 import { deriveCoreFeedback } from "./ui/utils/coreFeedback";
 import type { ImpactResolvedSummary } from "./ui/utils/coreFeedback";
@@ -339,7 +340,7 @@ export default function App() {
   const demoState = useMemo(() => loadDemoStateIfRequested(), [demoRequested]);
   const initialSeed = useMemo(() => (demoState ? demoState.seed : Date.now()), [demoState]);
   const initial = useMemo(
-    () => demoState ?? newGame("LOCAL_2P", "LAND", "ICE", initialSeed, { handCap: 3, coreSize: 6 }),
+    () => demoState ?? newGame("LOCAL_2P", "LAND", "ICE", initialSeed, { handCap: 3 }),
     [demoState, initialSeed]
   );
   const [history, setHistory] = useState<HistoryState<GameState>>({
@@ -390,7 +391,7 @@ export default function App() {
   const [showHowTo, setShowHowTo] = useState(false);
   const [coachEnabled, setCoachEnabled] = useState(true);
   const [setupHandSize, setSetupHandSize] = useState(3);
-  const [setupCoreSize, setSetupCoreSize] = useState(6);
+  const [setupCoreSize, setSetupCoreSize] = useState(DEFAULT_SETUP_CONFIG.coreSize);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [gameMenuOpen, setGameMenuOpen] = useState(false);
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
@@ -699,6 +700,13 @@ export default function App() {
       validationCtx,
     ).ok;
 
+  const selectedImpactOutcome = useMemo(() => {
+    if (isPreviewMode || !canPlayImpact || selected.kind !== "HAND" || selected.orb.kind !== "IMPACT") {
+      return null;
+    }
+    return describeImpactOutcome(state, selected.handIndex, impactTarget === "SELF" ? active : other);
+  }, [active, canPlayImpact, impactTarget, isPreviewMode, other, selected, state]);
+
   const actionBannerText = useMemo(() => {
     if (arenaEvent?.kind === "IMPACT_CAST" || arenaEvent?.kind === "IMPACT_RESOLVED") {
       return "RESOLVING…";
@@ -731,7 +739,7 @@ export default function App() {
       if (selected.kind !== "HAND") return legal;
       if (player !== active) return legal;
       if (selected.orb.kind === "IMPACT") return legal;
-      for (let i = 0; i < (state.coreSize ?? 6); i += 1) {
+      for (let i = 0; i < state.players[player].planet.slots.length; i += 1) {
         const intent =
           selected.orb.kind === "TERRAFORM"
             ? { type: "PLAY_TERRAFORM" as const, handIndex: selected.handIndex, slotIndex: i }
@@ -749,7 +757,7 @@ export default function App() {
     } as const;
   }, [active, selected, state, validationCtx]);
 
-  const showSlotAffordances = selected.kind === "HAND" && state.phase === "PLAY";
+  const showSlotAffordances = selected.kind === "HAND" && selected.orb.kind !== "IMPACT" && state.phase === "PLAY";
 
   const allowAutoFocus = responsiveLayout.canHover;
 
@@ -1022,9 +1030,10 @@ export default function App() {
     }
   }, [lastActionEvent, state.active, tutorialIndex, tutorialMode, tutorialOpen]);
 
-  const impactPreviewIndex =
-    hoveredImpactIndex ??
-    (selected.kind === "HAND" && selected.orb.kind === "IMPACT" ? selected.handIndex : null);
+  const selectedImpactIndex =
+    selected.kind === "HAND" && selected.orb.kind === "IMPACT" ? selected.handIndex : null;
+  const impactPreviewIndex = selectedImpactIndex ?? hoveredImpactIndex;
+  const impactPreviewTarget = selectedImpactIndex !== null && impactTarget === "SELF" ? active : other;
 
   const hoveredImpactPreview: ImpactPreview | null = useMemo(() => {
     if (screen !== "GAME") return null;
@@ -1032,12 +1041,12 @@ export default function App() {
     if (impactPreviewIndex !== null) {
       const orb = activeHand[impactPreviewIndex];
       if (orb?.kind === "IMPACT") {
-        return computeImpactPreview(state, orb.i, active, other);
+        return computeImpactPreview(state, orb.i, active, impactPreviewTarget);
       }
     }
 
     return null;
-  }, [active, activeHand, impactPreviewIndex, other, screen, state]);
+  }, [active, activeHand, impactPreviewIndex, impactPreviewTarget, screen, state]);
 
   useEffect(() => {
     if (!isMobileLayout) return;
@@ -2095,7 +2104,7 @@ export default function App() {
                   </label>
                   <label style={{ display: "grid", gap: 6 }}>
                     <span style={{ fontWeight: 600 }}>Core Size</span>
-                    <input type="number" min={4} max={8} value={setupCoreSize} onChange={(e) => setSetupCoreSize(Math.max(4, Math.min(8, Number(e.target.value) || 6)))} style={{ padding: 8, borderRadius: 8 }} />
+                    <input type="number" min={MIN_PLANET_SLOTS} max={MAX_PLANET_SLOTS} value={setupCoreSize} onChange={(e) => setSetupCoreSize(normalizeSetupConfig({ coreSize: e.target.valueAsNumber }).coreSize)} style={{ padding: 8, borderRadius: 8 }} />
                   </label>
                 </div>
                 <div>
@@ -3652,13 +3661,14 @@ export default function App() {
 
               {selected.kind === "HAND" && selected.orb.kind !== "IMPACT" && (
                 <div className="hand-selection-note">
-                  Selected: <b>{orbLabel(selected.orb)}</b> → click an empty slot on the active planet.
+                  Selected: <b>{orbLabel(selected.orb)}</b> · {legalSlotsByPlayer[active].size > 0 ? "Choose a highlighted slot." : "No legal placement."}
                   <button className="ui-btn ui-btn--ghost" onClick={clearSelection}>Clear</button>
                 </div>
               )}
               {selected.kind === "HAND" && selected.orb.kind === "IMPACT" && (
                 <div className="impact-target-box ui-panel">
                   <div className="impact-target-title">Impact Targeting</div>
+                  {selectedImpactOutcome && <div className="impact-target-outcome" aria-live="polite">{selectedImpactOutcome}</div>}
                   <div className="impact-target-row">
                     <label className="impact-target-option">
                       <input
@@ -3833,9 +3843,9 @@ function CoreStatusStrip({
           </div>
         )}
         <div>
-          <b>Player 1</b> Terraform {terraformCount(p0.planet.slots)}/6 • Colonize types {colonizeTypesCount(p0.planet.slots)}/4
+          <b>Player 1</b> Terraform {terraformCount(p0.planet.slots)}/{p0.planet.slots.length} • Colonize types {colonizeTypesCount(p0.planet.slots)}/4
           &nbsp;&nbsp;|&nbsp;&nbsp;
-          <b>Player 2</b> Terraform {terraformCount(p1.planet.slots)}/6 • Colonize types {colonizeTypesCount(p1.planet.slots)}/4
+          <b>Player 2</b> Terraform {terraformCount(p1.planet.slots)}/{p1.planet.slots.length} • Colonize types {colonizeTypesCount(p1.planet.slots)}/4
         </div>
       </div>
     </div>
@@ -4077,18 +4087,17 @@ function PlayerPanel(props: {
             </button>
           </div>
           <div className="actionsRight" aria-label={`Player ${props.player + 1} planet totals`} data-testid={props.statsRightTestId}>
-            <span className="statChip">Terraform {tCount}/6 {ok ? "OK" : "LOW"}</span>
+            <span className="statChip">Terraform {tCount}/{props.planetSlots.length} {ok ? "OK" : "LOW"}</span>
             <span className="statSep" aria-hidden>•</span>
             <span className="statChip">Colonize {cTypes}/4</span>
           </div>
         </div>
       )}
 
-      <div className="player-panel__slots">
+      <div className={`player-panel__slots${props.planetSlots.length > 6 ? " player-panel__slots--wide" : ""}`}>
         {props.planetSlots.map((s, i) => {
           const locked = props.locked[i];
           const clickable = !!props.onClickSlot;
-          const showHint = clickable && props.selected.kind === "HAND" && props.selected.orb.kind !== "IMPACT";
           const waterPick = props.waterSwapMode && props.waterSwapPick === i;
           const flashSlot = props.flashSlots.includes(i);
           const fxStyle = flashSlot && props.flashFx ? fxForImpact(props.flashFx) : null;
@@ -4142,7 +4151,7 @@ function PlayerPanel(props: {
                   {s ? (
                     <OrbToken
                       orb={s}
-                      size="slot"
+                      size={props.planetSlots.length > 6 ? "md" : "slot"}
                       selected={waterPick}
                       disabled={locked}
                       title={orbTooltip(s)}
@@ -4156,7 +4165,7 @@ function PlayerPanel(props: {
                 <div className="player-panel__slot-label">
                   Slot {i + 1}{locked ? " • Locked" : ""}
                 </div>
-                {showHint && !s && !locked && <div className="slot-hint">Place here</div>}
+                {showLegality && isLegalSlot && <div className="slot-hint">Place here</div>}
                 {props.waterSwapMode && s?.kind === "TERRAFORM" && !locked && (
                   <div className="slot-hint">Swap</div>
                 )}

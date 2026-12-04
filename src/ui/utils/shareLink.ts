@@ -1,3 +1,4 @@
+import { MAX_PLANET_SLOTS, MIN_PLANET_SLOTS, MVP_PLANET_SLOTS } from "../../engine/constants";
 import type { Core } from "../../engine/types";
 import type { AiPersonality } from "../../ai/aiTypes";
 
@@ -25,7 +26,7 @@ const DENSITY_OPTIONS: readonly SetupDensity[] = ["cozy", "compact"];
 export const DEFAULT_SETUP_CONFIG: SetupConfig = {
   mode: "HOTSEAT",
   handSize: 3,
-  coreSize: 6,
+  coreSize: MVP_PLANET_SLOTS,
   coreP0: "LAND",
   coreP1: "ICE",
   seed: 1,
@@ -67,7 +68,7 @@ export function normalizeSetupConfig(input: Partial<SetupConfig> | null | undefi
   return {
     mode: asEnum(source.mode, MODE_OPTIONS, DEFAULT_SETUP_CONFIG.mode),
     handSize: asBoundedInt(source.handSize, DEFAULT_SETUP_CONFIG.handSize, 2, 7),
-    coreSize: asBoundedInt(source.coreSize, DEFAULT_SETUP_CONFIG.coreSize, 4, 8),
+    coreSize: asBoundedInt(source.coreSize, DEFAULT_SETUP_CONFIG.coreSize, MIN_PLANET_SLOTS, MAX_PLANET_SLOTS),
     coreP0: asEnum(source.coreP0, CORE_OPTIONS, DEFAULT_SETUP_CONFIG.coreP0),
     coreP1: asEnum(source.coreP1, CORE_OPTIONS, DEFAULT_SETUP_CONFIG.coreP1),
     seed: asFiniteNumber(source.seed, DEFAULT_SETUP_CONFIG.seed),
