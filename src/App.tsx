@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import logoUrl from "./assets/logo.png";
 import type { Action, Core, GameState, Impact, Mode, Orb } from "./engine/types";
 import { reducer } from "./engine/reducer";
+import { MAX_PLANET_SLOTS, MIN_PLANET_SLOTS } from "./engine/constants";
 import { newGame } from "./engine/setup";
 import { OrbToken } from "./ui/components/OrbToken";
 import { ArenaView } from "./ui/components/ArenaView";
@@ -339,7 +340,7 @@ export default function App() {
   const demoState = useMemo(() => loadDemoStateIfRequested(), [demoRequested]);
   const initialSeed = useMemo(() => (demoState ? demoState.seed : Date.now()), [demoState]);
   const initial = useMemo(
-    () => demoState ?? newGame("LOCAL_2P", "LAND", "ICE", initialSeed, { handCap: 3, coreSize: 6 }),
+    () => demoState ?? newGame("LOCAL_2P", "LAND", "ICE", initialSeed, { handCap: 3 }),
     [demoState, initialSeed]
   );
   const [history, setHistory] = useState<HistoryState<GameState>>({
@@ -390,7 +391,7 @@ export default function App() {
   const [showHowTo, setShowHowTo] = useState(false);
   const [coachEnabled, setCoachEnabled] = useState(true);
   const [setupHandSize, setSetupHandSize] = useState(3);
-  const [setupCoreSize, setSetupCoreSize] = useState(6);
+  const [setupCoreSize, setSetupCoreSize] = useState(DEFAULT_SETUP_CONFIG.coreSize);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [gameMenuOpen, setGameMenuOpen] = useState(false);
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
@@ -2103,7 +2104,7 @@ export default function App() {
                   </label>
                   <label style={{ display: "grid", gap: 6 }}>
                     <span style={{ fontWeight: 600 }}>Core Size</span>
-                    <input type="number" min={4} max={8} value={setupCoreSize} onChange={(e) => setSetupCoreSize(Math.max(4, Math.min(8, Number(e.target.value) || 6)))} style={{ padding: 8, borderRadius: 8 }} />
+                    <input type="number" min={MIN_PLANET_SLOTS} max={MAX_PLANET_SLOTS} value={setupCoreSize} onChange={(e) => setSetupCoreSize(normalizeSetupConfig({ coreSize: e.target.valueAsNumber }).coreSize)} style={{ padding: 8, borderRadius: 8 }} />
                   </label>
                 </div>
                 <div>
@@ -3842,9 +3843,9 @@ function CoreStatusStrip({
           </div>
         )}
         <div>
-          <b>Player 1</b> Terraform {terraformCount(p0.planet.slots)}/6 • Colonize types {colonizeTypesCount(p0.planet.slots)}/4
+          <b>Player 1</b> Terraform {terraformCount(p0.planet.slots)}/{p0.planet.slots.length} • Colonize types {colonizeTypesCount(p0.planet.slots)}/4
           &nbsp;&nbsp;|&nbsp;&nbsp;
-          <b>Player 2</b> Terraform {terraformCount(p1.planet.slots)}/6 • Colonize types {colonizeTypesCount(p1.planet.slots)}/4
+          <b>Player 2</b> Terraform {terraformCount(p1.planet.slots)}/{p1.planet.slots.length} • Colonize types {colonizeTypesCount(p1.planet.slots)}/4
         </div>
       </div>
     </div>
@@ -4086,7 +4087,7 @@ function PlayerPanel(props: {
             </button>
           </div>
           <div className="actionsRight" aria-label={`Player ${props.player + 1} planet totals`} data-testid={props.statsRightTestId}>
-            <span className="statChip">Terraform {tCount}/6 {ok ? "OK" : "LOW"}</span>
+            <span className="statChip">Terraform {tCount}/{props.planetSlots.length} {ok ? "OK" : "LOW"}</span>
             <span className="statSep" aria-hidden>•</span>
             <span className="statChip">Colonize {cTypes}/4</span>
           </div>
