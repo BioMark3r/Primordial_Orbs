@@ -2,6 +2,7 @@ name: Refresh Linux layout baselines
 on:
   push:
     branches: [codex/repair-playwright-suite]
+    paths: [.github/workflows/refresh-layout-baselines.yml]
 permissions:
   contents: write
 jobs:
