@@ -1,0 +1,51 @@
+name: Verify PR 181
+on:
+  push:
+    branches: [codex/verify-pr-181]
+    paths: [.github/workflows/verify-pr-181.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c430e63d1fdb905cbfb9dcedd1caf52e6cc663c9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: git rev-parse HEAD
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run coverage
+      - run: npm run build
+      - name: Validate paired simulations and repeatability
+        run: |
+          for slots in 7 8; do
+            npm run --silent playtest:balance -- "$slots" > "balance-$slots.log"
+            npm run --silent playtest:balance -- "$slots" > "balance-$slots-repeat.log"
+            diff -u "balance-$slots.log" "balance-$slots-repeat.log"
+            head -n 9 "balance-$slots.log"
+          done
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          for (const [slots, expected, conversions] of [[7, [23, 37], 14], [8, [47, 93], 46]]) {
+            const report = readFileSync(`balance-${slots}.log`, "utf8");
+            const rows = report.split("\n").filter((line) => /│\s+'(?:baseline|recycle)'\s+│/.test(line));
+            assert.equal(rows.length, 2);
+            const results = rows.map((row) => row.split("│").slice(3, 7).map(Number));
+            assert.deepEqual(results.map(([first, second]) => first + second), expected);
+            for (const [first, second, capped, stalled] of results) {
+              assert.equal(first + second + capped + stalled, 500);
+              assert.equal(stalled, 0);
+            }
+            assert.ok(report.includes(`${conversions} capped matches became wins, 0 wins became capped matches.`));
+          }
+          NODE
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
