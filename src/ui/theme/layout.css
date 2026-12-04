@@ -1885,3 +1885,10 @@
   flex-wrap: wrap;
   justify-content: flex-end;
 }
+
+.impact-target-outcome {
+  margin-block-end: 0.4rem;
+  color: #d9e8fa;
+  font-size: 0.8rem;
+  line-height: 1.25;
+}
