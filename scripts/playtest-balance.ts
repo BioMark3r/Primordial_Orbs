@@ -3,8 +3,10 @@ import {
   listValidColonizePlacements,
   listValidTerraformPlacements,
 } from "../src/ai/basicAi";
-import { MAX_PLANET_SLOTS, MIN_PLANET_SLOTS, MVP_PLANET_SLOTS } from "../src/engine/constants";
+import { DRAW_N, MAX_PLANET_SLOTS, MIN_PLANET_SLOTS, MVP_PLANET_SLOTS } from "../src/engine/constants";
 import { reducer } from "../src/engine/reducer";
+import { planetColonizeSet, planetTerraformSet } from "../src/engine/rules";
+import { mulberry32, shuffleInPlace } from "../src/engine/rng";
 import { newGame } from "../src/engine/setup";
 import type { Core, GameState } from "../src/engine/types";
 
@@ -16,17 +18,37 @@ if (!Number.isInteger(coreSize) || coreSize < MIN_PLANET_SLOTS || coreSize > MAX
   throw new Error(`Pass a core size from ${MIN_PLANET_SLOTS} to ${MAX_PLANET_SLOTS}.`);
 }
 
-function playMatch(coreP0: Core, coreP1: Core, seed: number) {
+function snapshot(state: GameState) {
+  return {
+    turn: Math.min(state.turn, turnLimit),
+    bag: state.bag.length,
+    discard: state.discard.length,
+    planets: ([0, 1] as const).map((player) => ({
+      occupied: state.players[player].planet.slots.filter(Boolean).length,
+      hand: state.players[player].hand.length,
+      terraform: [...planetTerraformSet(state, player)],
+      colonize: [...planetColonizeSet(state, player)],
+    })),
+  };
+}
+
+function playMatch(coreP0: Core, coreP1: Core, seed: number, recycle: boolean, trace = false) {
   let state = newGame("VS_AI", coreP0, coreP1, seed, { coreSize });
   let checkedTurn = 0;
   let turnsWithoutPlacement = 0;
+  let fullBoardTurns = 0;
+  let playTurns = 0;
+  let emptyBagTurn: number | undefined;
+  const checkpoints: ReturnType<typeof snapshot>[] = [];
 
   while (state.phase !== "GAME_OVER" && state.turn <= turnLimit) {
     const player = state.active;
     if (state.phase === "PLAY" && state.turn !== checkedTurn) {
       checkedTurn = state.turn;
+      playTurns += 1;
       if (!listValidTerraformPlacements(state, player).length && !listValidColonizePlacements(state, player).length) {
         turnsWithoutPlacement += 1;
+        if (state.players[player].planet.slots.every((orb, index) => orb !== null || state.players[player].planet.locked[index])) fullBoardTurns += 1;
       }
     }
 
@@ -34,6 +56,12 @@ function playMatch(coreP0: Core, coreP1: Core, seed: number) {
     let next: GameState;
     switch (move?.type) {
       case "DRAW_2":
+        if (recycle && state.bag.length < DRAW_N && state.discard.length > 0) {
+          const shuffled = shuffleInPlace([...state.discard], mulberry32(seed ^ state.turn));
+          state = { ...state, discard: [], bag: [...shuffled, ...state.bag] };
+        }
+        next = reducer(state, move);
+        break;
       case "PLAY_TERRAFORM":
       case "PLAY_COLONIZE":
       case "PLAY_IMPACT":
@@ -52,44 +80,91 @@ function playMatch(coreP0: Core, coreP1: Core, seed: number) {
         if (move) throw new Error(`Unexpected CPU intent: ${move.type}`);
         next = reducer(state, { type: state.phase === "PLAY" ? "END_PLAY" : "ADVANCE" });
     }
-    if (next === state) {
-      return { result: "stalled", turns: state.turn, turnsWithoutPlacement };
-    }
+    if (next === state) return summarize("stalled");
+    if (next.bag.length === 0) emptyBagTurn ??= state.turn;
+    if (trace && next.turn !== state.turn && state.turn % 20 === 0) checkpoints.push(snapshot(state));
     state = next;
   }
 
-  const result = state.winner === undefined ? "turn cap" : state.winner;
-  return { result, turns: Math.min(state.turn, turnLimit), turnsWithoutPlacement };
+  return summarize(state.winner ?? "turn cap");
+
+  function summarize(result: 0 | 1 | "stalled" | "turn cap") {
+    return {
+      result, turns: Math.min(state.turn, turnLimit), playTurns, turnsWithoutPlacement, fullBoardTurns,
+      emptyBagTurn, final: snapshot(state), checkpoints,
+    };
+  }
 }
 
-const results = cores.flatMap((first) => cores.map((second) => {
-  let firstWins = 0;
-  let secondWins = 0;
-  let capped = 0;
-  let stalled = 0;
-  let turns = 0;
-  let turnsWithoutPlacement = 0;
-  for (let seed = 1; seed <= seedsPerMatchup; seed += 1) {
-    const match = playMatch(first, second, seed);
-    if (match.result === 0) firstWins += 1;
-    if (match.result === 1) secondWins += 1;
-    if (match.result === "turn cap") capped += 1;
-    if (match.result === "stalled") stalled += 1;
-    turns += match.turns;
-    turnsWithoutPlacement += match.turnsWithoutPlacement;
-  }
+const pairings = cores.flatMap((first) => cores.map((second) => ({
+  first, second,
+  matches: Array.from({ length: seedsPerMatchup }, (_, index) => {
+    const seed = index + 1;
+    return { seed, baseline: playMatch(first, second, seed, false), recycle: playMatch(first, second, seed, true) };
+  }),
+})));
 
+type Match = ReturnType<typeof playMatch>;
+
+function stats(matches: Match[]) {
+  const capped = matches.filter((match) => match.result === "turn cap");
+  const wins = matches.filter((match) => typeof match.result === "number");
+  const maxColonizationAtCap = capped.map((match) => Math.max(...match.final.planets.map((planet) => planet.colonize.length)));
+  const count = (predicate: (match: Match) => boolean) => matches.filter(predicate).length;
+  const sum = (key: "playTurns" | "turnsWithoutPlacement" | "fullBoardTurns") =>
+    matches.reduce((total, match) => total + match[key], 0);
+  const noPlacement = sum("turnsWithoutPlacement");
   return {
-    first,
-    second,
-    firstWins,
-    secondWins,
-    capped,
-    stalled,
-    meanTurns: Number((turns / seedsPerMatchup).toFixed(1)),
-    meanTurnsWithoutOpeningPlacement: Number((turnsWithoutPlacement / seedsPerMatchup).toFixed(1)),
+    firstWins: count((match) => match.result === 0),
+    secondWins: count((match) => match.result === 1),
+    capped: capped.length,
+    stalled: count((match) => match.result === "stalled"),
+    emptyBagAtCap: capped.filter((match) => match.final.bag === 0).length,
+    bothHandsEmptyAtCap: capped.filter((match) => match.final.planets.every((planet) => planet.hand === 0)).length,
+    fullPlanetAtCap: capped.filter((match) => match.final.planets.some((planet) => planet.occupied === coreSize)).length,
+    oneTypeFromWinAtCap: maxColonizationAtCap.filter((count) => count === 3).length,
+    blockedPct: Number((100 * noPlacement / Math.max(1, sum("playTurns"))).toFixed(1)),
+    fullBoardBlocks: sum("fullBoardTurns"),
+    meanWinTurn: wins.length > 0
+      ? Number((wins.reduce((total, match) => total + match.turns, 0) / wins.length).toFixed(1))
+      : null,
+  };
+}
+
+console.log(`Hard Balanced CPU mirror matches with ${coreSize} planet slots. ${seedsPerMatchup} paired seeds per matchup, ${turnLimit}-turn cap.`);
+console.log("Experiment only: shuffle the discard pile into the bag when fewer than two orbs remain.");
+const all = pairings.flatMap(({ first, second, matches }) => matches.map((match) => ({ first, second, ...match })));
+console.table((["baseline", "recycle"] as const).map((variant) => ({
+  variant,
+  ...stats(all.map((match) => match[variant])),
+})));
+const converted = all.filter((match) => match.baseline.result === "turn cap" && typeof match.recycle.result === "number").length;
+const regressed = all.filter((match) => typeof match.baseline.result === "number" && match.recycle.result === "turn cap").length;
+console.log(`Paired results: ${converted} capped matches became wins, ${regressed} wins became capped matches.`);
+console.table(pairings.map(({ first, second, matches }) => {
+  const baseline = stats(matches.map((match) => match.baseline));
+  const recycle = stats(matches.map((match) => match.recycle));
+  return {
+    first, second,
+    baselineWins: baseline.firstWins + baseline.secondWins,
+    recycleWins: recycle.firstWins + recycle.secondWins,
+    baselineBlockedPct: baseline.blockedPct,
+    recycleBlockedPct: recycle.blockedPct,
   };
 }));
 
-console.log(`Hard Balanced CPU mirror matches with ${coreSize} planet slots. ${seedsPerMatchup} seeds per ordered matchup, ${turnLimit}-turn cap.`);
-console.table(results);
+const representative = [
+  { label: "converted", match: all.find((m) => m.baseline.result === "turn cap" && typeof m.recycle.result === "number") },
+  { label: "regressed", match: all.find((m) => typeof m.baseline.result === "number" && m.recycle.result === "turn cap") },
+  { label: "still capped", match: all.find((m) => m.baseline.result === "turn cap" && m.recycle.result === "turn cap") },
+];
+
+for (const { label, match } of representative) {
+  if (!match) continue;
+  const { first, second, seed } = match;
+  console.log(JSON.stringify({
+    label, first, second, seed,
+    baseline: playMatch(first, second, seed, false, true),
+    recycle: playMatch(first, second, seed, true, true),
+  }));
+}
