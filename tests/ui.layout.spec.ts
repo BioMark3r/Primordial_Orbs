@@ -310,7 +310,17 @@ for (const viewport of viewports) {
     });
 
     test("layout screenshots", async ({ page }) => {
+      await page.clock.install();
       await gotoStableDemo(page);
+      await expect(page.getByTestId("arena")).toContainText("Resolving:");
+      // The demo briefly renders an impact-result row using JavaScript timers.
+      await page.clock.runFor(2_000);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        const images = Array.from(document.images);
+        for (const image of images) image.loading = "eager";
+        await Promise.allSettled(images.map((image) => image.decode()));
+      });
 
       await expect(page.getByTestId("topbar")).toHaveScreenshot(`topbar-${viewport.name}.png`);
       await expect(page.getByTestId("player-panel-0")).toHaveScreenshot(`player-panel-0-${viewport.name}.png`);
@@ -319,6 +329,7 @@ for (const viewport of viewports) {
       } else {
         await expect(page.getByTestId("player-panel-1")).toHaveScreenshot(`player-panel-1-${viewport.name}.png`);
       }
+      await page.evaluate(() => window.scrollTo(0, 0));
       await expect(page).toHaveScreenshot(`screen-game-${viewport.name}.png`);
     });
 
