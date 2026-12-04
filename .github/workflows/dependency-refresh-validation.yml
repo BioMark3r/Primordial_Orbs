@@ -25,7 +25,8 @@ jobs:
           TRACK: ${{ matrix.track }}
         run: |
           if [ "$TRACK" = tooling ]; then
-            npm install --package-lock-only --ignore-scripts --save-dev 'vite@^8' '@vitejs/plugin-react@^6' 'vitest@^4' '@vitest/ui@^4' '@vitest/coverage-v8@^4' 'eslint@^10' '@eslint/js@^10' 'typescript-eslint@^8' 'globals@^17' 'jsdom@^28' 'eslint-plugin-react@^7' 'eslint-plugin-react-hooks@^7' 'tsx@^4'
+            npm pkg delete devDependencies.eslint-plugin-react
+            npm install --package-lock-only --ignore-scripts --save-dev 'vite@^8' '@vitejs/plugin-react@^6' 'vitest@^4' '@vitest/ui@^4' '@vitest/coverage-v8@^4' 'eslint@^10' '@eslint/js@^10' 'typescript-eslint@^8' 'globals@^17' 'jsdom@^28' 'eslint-plugin-react-hooks@^7' 'tsx@^4'
             npm pkg set 'scripts.playtest:balance=tsx scripts/playtest-balance.ts'
           fi
           npm audit fix --package-lock-only --ignore-scripts || test "$?" = 1
