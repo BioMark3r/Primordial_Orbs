@@ -20,6 +20,7 @@ jobs:
       - name: Generate Linux snapshots
         id: generate
         run: npx playwright test tests/ui.layout.spec.ts --grep 'layout screenshots' --update-snapshots
+      # Verify the new baselines without updating them.
       - name: Verify full suite
         run: npm run test:e2e -- --timeout=25000 --workers=4
       - name: Commit validated Linux baselines
