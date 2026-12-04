@@ -188,6 +188,18 @@ for (const viewport of viewports) {
       await expect(page.getByTestId("hand-panel")).toBeVisible();
     });
 
+    test("a new hotseat match exposes all eight default planet slots", async ({ page }) => {
+      await gotoFromSplashToGame(page);
+      const slots = page.getByTestId("player-panel-0").locator(".player-panel__slot-btn");
+      await expect(slots).toHaveCount(8);
+      await expect(slots.last()).toBeVisible();
+      const rowFits = await slots.last().evaluate((slot) => {
+        const bounds = slot.getBoundingClientRect();
+        return bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth;
+      });
+      expect(rowFits).toBe(true);
+    });
+
     test("setup lobby renders with dark themed background", async ({ page }) => {
       await gotoSetup(page);
 
