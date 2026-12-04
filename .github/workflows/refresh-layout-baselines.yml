@@ -1,0 +1,35 @@
+name: Refresh Linux layout baselines
+on:
+  push:
+    branches: [codex/repair-playwright-suite]
+permissions:
+  contents: write
+jobs:
+  baselines:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Generate Linux snapshots
+        id: generate
+        run: npx playwright test tests/ui.layout.spec.ts --grep 'layout screenshots' --update-snapshots
+      - name: Verify full suite
+        run: npm run test:e2e -- --timeout=25000 --workers=4
+      - name: Commit validated Linux baselines
+        if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
+        run: |
+          git add -- tests/ui.layout.spec.ts-snapshots/*-linux.png
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Add Linux layout screenshot baselines'
+          git push origin HEAD:refs/heads/codex/repair-playwright-suite
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-failure-details
+          path: test-results/
