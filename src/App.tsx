@@ -14,7 +14,7 @@ import { MenuButton } from "./ui/components/MenuButton";
 import { MenuItem } from "./ui/components/MenuItem";
 import { beginPendingImpactDiff, resolvePendingDiff } from "./ui/utils/pendingDiff";
 import type { PendingDiff } from "./ui/utils/pendingDiff";
-import { computeImpactPreview } from "./ui/utils/impactPreview";
+import { computeImpactPreview, describeImpactOutcome } from "./ui/utils/impactPreview";
 import type { ImpactPreview } from "./ui/utils/impactPreview";
 import { deriveCoreFeedback } from "./ui/utils/coreFeedback";
 import type { ImpactResolvedSummary } from "./ui/utils/coreFeedback";
@@ -699,6 +699,13 @@ export default function App() {
       validationCtx,
     ).ok;
 
+  const selectedImpactOutcome = useMemo(() => {
+    if (isPreviewMode || !canPlayImpact || selected.kind !== "HAND" || selected.orb.kind !== "IMPACT") {
+      return null;
+    }
+    return describeImpactOutcome(state, selected.handIndex, impactTarget === "SELF" ? active : other);
+  }, [active, canPlayImpact, impactTarget, isPreviewMode, other, selected, state]);
+
   const actionBannerText = useMemo(() => {
     if (arenaEvent?.kind === "IMPACT_CAST" || arenaEvent?.kind === "IMPACT_RESOLVED") {
       return "RESOLVING…";
@@ -731,7 +738,7 @@ export default function App() {
       if (selected.kind !== "HAND") return legal;
       if (player !== active) return legal;
       if (selected.orb.kind === "IMPACT") return legal;
-      for (let i = 0; i < (state.coreSize ?? 6); i += 1) {
+      for (let i = 0; i < state.players[player].planet.slots.length; i += 1) {
         const intent =
           selected.orb.kind === "TERRAFORM"
             ? { type: "PLAY_TERRAFORM" as const, handIndex: selected.handIndex, slotIndex: i }
@@ -749,7 +756,7 @@ export default function App() {
     } as const;
   }, [active, selected, state, validationCtx]);
 
-  const showSlotAffordances = selected.kind === "HAND" && state.phase === "PLAY";
+  const showSlotAffordances = selected.kind === "HAND" && selected.orb.kind !== "IMPACT" && state.phase === "PLAY";
 
   const allowAutoFocus = responsiveLayout.canHover;
 
@@ -3652,13 +3659,14 @@ export default function App() {
 
               {selected.kind === "HAND" && selected.orb.kind !== "IMPACT" && (
                 <div className="hand-selection-note">
-                  Selected: <b>{orbLabel(selected.orb)}</b> → click an empty slot on the active planet.
+                  Selected: <b>{orbLabel(selected.orb)}</b> · {legalSlotsByPlayer[active].size > 0 ? "Choose a highlighted slot." : "No legal placement."}
                   <button className="ui-btn ui-btn--ghost" onClick={clearSelection}>Clear</button>
                 </div>
               )}
               {selected.kind === "HAND" && selected.orb.kind === "IMPACT" && (
                 <div className="impact-target-box ui-panel">
                   <div className="impact-target-title">Impact Targeting</div>
+                  {selectedImpactOutcome && <div className="impact-target-outcome" aria-live="polite">{selectedImpactOutcome}</div>}
                   <div className="impact-target-row">
                     <label className="impact-target-option">
                       <input
@@ -4088,7 +4096,6 @@ function PlayerPanel(props: {
         {props.planetSlots.map((s, i) => {
           const locked = props.locked[i];
           const clickable = !!props.onClickSlot;
-          const showHint = clickable && props.selected.kind === "HAND" && props.selected.orb.kind !== "IMPACT";
           const waterPick = props.waterSwapMode && props.waterSwapPick === i;
           const flashSlot = props.flashSlots.includes(i);
           const fxStyle = flashSlot && props.flashFx ? fxForImpact(props.flashFx) : null;
@@ -4156,7 +4163,7 @@ function PlayerPanel(props: {
                 <div className="player-panel__slot-label">
                   Slot {i + 1}{locked ? " • Locked" : ""}
                 </div>
-                {showHint && !s && !locked && <div className="slot-hint">Place here</div>}
+                {showLegality && isLegalSlot && <div className="slot-hint">Place here</div>}
                 {props.waterSwapMode && s?.kind === "TERRAFORM" && !locked && (
                   <div className="slot-hint">Swap</div>
                 )}
