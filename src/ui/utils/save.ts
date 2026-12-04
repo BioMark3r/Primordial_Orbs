@@ -1,4 +1,5 @@
-import type { GameState, Phase } from "../../engine/types";
+import { MIN_PLANET_SLOTS } from "../../engine/constants";
+import type { GameState, Phase, Planet } from "../../engine/types";
 
 type SavePayloadV1 = {
   v: 1;
@@ -15,6 +16,38 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isPhase(value: unknown): value is Phase {
   return value === "DRAW" || value === "PLAY" || value === "RESOLVE" || value === "CHECK_WIN" || value === "GAME_OVER";
+}
+
+function expandPlanet(planet: Planet): Planet {
+  const missing = MIN_PLANET_SLOTS - planet.slots.length;
+  if (missing <= 0) return planet;
+  return {
+    ...planet,
+    slots: [...planet.slots, ...Array<null>(missing).fill(null)],
+    locked: [...planet.locked, ...Array<boolean>(missing).fill(false)],
+  };
+}
+
+function upgradeSavedMatch(payload: SavePayloadV1): SavePayloadV1 {
+  const { state } = payload;
+  const [first, second] = state.players;
+  if (state.phase === "GAME_OVER" || !first?.planet?.slots || !second?.planet?.slots ||
+      ![first, second].some((player) => player.planet.slots.length < MIN_PLANET_SLOTS)) {
+    return payload;
+  }
+  const [firstHistory, secondHistory] = state.planetHistory;
+  return {
+    ...payload,
+    state: {
+      ...state,
+      coreSize: Math.max(MIN_PLANET_SLOTS, first.planet.slots.length, second.planet.slots.length),
+      players: [
+        { ...first, planet: expandPlanet(first.planet) },
+        { ...second, planet: expandPlanet(second.planet) },
+      ],
+      planetHistory: [firstHistory.map(expandPlanet), secondHistory.map(expandPlanet)],
+    },
+  };
 }
 
 function validatePayload(value: unknown): { ok: true; payload: SavePayloadV1 } | { ok: false; error: string } {
@@ -53,7 +86,7 @@ function validatePayload(value: unknown): { ok: true; payload: SavePayloadV1 } |
   if (!Array.isArray(state.log)) {
     return { ok: false, error: "State log must be an array." };
   }
-  return { ok: true, payload: value as SavePayloadV1 };
+  return { ok: true, payload: upgradeSavedMatch(value as SavePayloadV1) };
 }
 
 function base64EncodeUtf8(text: string): string {
