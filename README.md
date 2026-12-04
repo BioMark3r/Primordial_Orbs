@@ -84,7 +84,7 @@ Confirm script names in the root `package.json` (`dev:db`, `dev:db:stop`, `dev:a
 
 ## Local Play Without a Backend
 
-Use Node.js 22.12 or later in the Node 22 line and run these commands from the repository root. Leave `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` unset in your shell and in any root `.env*` files so the frontend skips the backend status check. Guest hotseat and CPU matches run in the browser without Docker, Supabase, or an account. The initial dependency install requires registry access or an existing npm cache.
+Use Node.js 22.13 or later in the Node 22 line and run these commands from the repository root. Leave `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` unset in your shell and in any root `.env*` files so the frontend skips the backend status check. Guest hotseat and CPU matches run in the browser without Docker, Supabase, or an account. The initial dependency install requires registry access or an existing npm cache.
 
 ```sh
 npm ci
