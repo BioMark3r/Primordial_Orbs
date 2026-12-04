@@ -1892,3 +1892,18 @@
   font-size: 0.8rem;
   line-height: 1.25;
 }
+
+.player-panel__slots--wide {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.player-panel__slots--wide .player-panel__slot-btn {
+  min-width: 0;
+  min-height: 78px;
+  padding-inline: 0;
+}
+
+.player-panel__slots--wide .slot-circle {
+  width: 52px;
+  height: 52px;
+}
