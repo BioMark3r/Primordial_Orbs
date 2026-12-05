@@ -1,0 +1,79 @@
+name: Publish Primordial Orbs v0.3.0
+on:
+  push:
+    branches: [codex/publish-v0.3.0]
+    paths: [.github/workflows/publish-v0.3.0.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c51f04319de39460394df85f51b8eebca6ca1ea4
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run coverage
+      - run: npm run build
+      - name: Verify release version and match pacing
+        run: |
+          node -e 'if (require("./package.json").version !== "0.3.0") process.exit(1)'
+          npm run --silent playtest:balance -- 7 > balance-7.log
+          npm run --silent playtest:balance -- 8 > balance-8.log
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          for (const [size, expected] of [[7, 497], [8, 500]]) {
+            const report = readFileSync(`balance-${size}.log`, "utf8");
+            const row = report.split("\n").find((line) => /│\s+'combined'\s+│/.test(line));
+            assert.ok(row);
+            const [first, second, capped, stalled] = row.split("│").slice(3, 7).map(Number);
+            assert.equal(first + second, expected);
+            assert.equal(first + second + capped, 500);
+            assert.equal(stalled, 0);
+            console.log(`${size} slots: ${first + second}/500 completed, ${stalled} stalled`);
+          }
+          NODE
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Package the browser build
+        run: |
+          test -f dist/index.html
+          zip -qr primordial-orbs-v0.3.0-web.zip dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-web
+          path: primordial-orbs-v0.3.0-web.zip
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-web
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat > release-notes.md <<'NOTES'
+          ## Gameplay
+          - Hard CPU leaves room for the missing colonies and Terraform needed for Ascension.
+          - New matches recycle discards when a normal draw needs more orbs. Existing bag orbs keep draw priority. Older saves and replays retain their original draw rules.
+          - The combined policy finished 500 of 500 eight-slot and 497 of 500 seven-slot seeded Hard CPU mirror matches within 120 turns.
+          
+          ## Play locally
+          Download the web ZIP, extract it, and serve its `dist` directory with any static HTTP server. For development, use Node.js 22.13 or later in the Node 22 line and follow the README.
+          NOTES
+          gh release create v0.3.0 primordial-orbs-v0.3.0-web.zip --target c51f04319de39460394df85f51b8eebca6ca1ea4 --title "Primordial Orbs v0.3.0" --notes-file release-notes.md
+          gh release view v0.3.0 --json url,tagName,isDraft,isPrerelease,assets
