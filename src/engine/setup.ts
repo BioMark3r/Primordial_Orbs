@@ -44,7 +44,7 @@ export function newGame(
   coreP0: Core,
   coreP1: Core,
   seed = Date.now(),
-  options?: { handCap?: number; coreSize?: number }
+  options?: { handCap?: number; coreSize?: number; recycleDiscards?: boolean }
 ): GameState {
   const rnd = mulberry32(seed);
   const bag = shuffleInPlace(makeBag(), rnd);
@@ -60,6 +60,7 @@ export function newGame(
     seed,
     handCap,
     coreSize,
+    recycleDiscards: options?.recycleDiscards ?? true,
     phase: "DRAW",
     turn: 1,
     active: 0,
