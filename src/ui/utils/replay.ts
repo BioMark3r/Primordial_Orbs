@@ -45,6 +45,7 @@ export function applyReplayEntry(state: GameState, entry: ReplayEntryV1, reducer
   switch (entry.type) {
     case "DRAW_2": {
       const next = reducer(state, { type: "DRAW_2" });
+      if (state.recycleDiscards) return next;
       const drawn = (entry.result?.drawn as Orb[] | undefined) ?? [];
       const withoutDraw = { ...next, players: [...next.players] as GameState["players"] };
       withoutDraw.players[player] = { ...withoutDraw.players[player], hand: [...state.players[player].hand] };
@@ -53,6 +54,7 @@ export function applyReplayEntry(state: GameState, entry: ReplayEntryV1, reducer
     case "GAS_REDRAW": {
       const action = { type: "GAS_REDRAW", handIndex: entry.payload?.handIndex ?? 0 } as Action;
       const next = reducer(state, action);
+      if (state.recycleDiscards) return next;
       const drawn = (entry.result?.drawn as Orb[] | undefined) ?? [];
       const removedIndex = entry.payload?.handIndex as number | undefined;
       const cleared = patchHandToMatch(state, player, drawn, removedIndex);
