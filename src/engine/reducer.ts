@@ -1,5 +1,6 @@
 import type { Action, GameState, Orb } from "./types";
 import { DRAW_N, IMPACT_CAP, PLAY_CAP } from "./constants";
+import { mulberry32, shuffleInPlace } from "./rng";
 import { newGame } from "./setup";
 import { canPlaceColonize, canPlaceTerraform, colonizeCount, isHandOverflow } from "./rules";
 import { applyImpactDeterministic, markInstabilityIfNeeded, resetRoundFlags } from "./impacts";
@@ -41,6 +42,10 @@ export function reducer(state: GameState, action: Action): GameState {
     case "DRAW_2": {
       if (state.phase !== "DRAW") return state;
       let next = state;
+      if (state.recycleDiscards && state.bag.length < DRAW_N && state.discard.length > 0) {
+        const recycled = shuffleInPlace([...state.discard], mulberry32(state.seed ^ state.turn));
+        next = pushLog({ ...state, bag: [...recycled, ...state.bag], discard: [] }, "Recycled the discard pile into the Temporal Anomaly.");
+      }
 
       const p = state.active;
       const hand = [...state.players[p].hand];
@@ -55,7 +60,8 @@ export function reducer(state: GameState, action: Action): GameState {
       const players = [...next.players] as GameState["players"];
       players[p] = { ...players[p], hand };
       next = { ...next, players };
-      next = pushLog(next, `P${p} drew ${DRAW_N}. Hand: ${hand.length}/${state.handCap ?? 3}.`);
+      const drawn = state.recycleDiscards ? hand.length - state.players[p].hand.length : DRAW_N;
+      next = pushLog(next, `P${p} drew ${drawn}. Hand: ${hand.length}/${state.handCap ?? 3}.`);
 
       if (isHandOverflow(hand, state.handCap ?? 3)) return next; // must discard; stay in DRAW
       return { ...next, phase: "PLAY" };

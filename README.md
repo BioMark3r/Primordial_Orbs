@@ -217,7 +217,11 @@ Notes:
 
 ## 🤖 AI & Solo Play
 
-AI is simple and deterministic, designed for playtesting.
+Hard CPU reserves open planet slots for the colonization types and Terraform prerequisites it still needs for Ascension.
+
+In new matches, a normal Draw recycles the discard pile when the Temporal Anomaly holds fewer than two orbs. Any orb already in the Anomaly is drawn first. Older saves and replays keep the draw rules they started with.
+
+Run `npm run playtest:balance -- 8` to compare the four seeded pacing variants.
 
 ---
 

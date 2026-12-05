@@ -4,10 +4,9 @@ import {
   listValidColonizePlacements,
   listValidTerraformPlacements,
 } from "../src/ai/basicAi";
-import { DRAW_N, MAX_PLANET_SLOTS, MIN_PLANET_SLOTS, MVP_PLANET_SLOTS } from "../src/engine/constants";
+import { MAX_PLANET_SLOTS, MIN_PLANET_SLOTS, MVP_PLANET_SLOTS } from "../src/engine/constants";
 import { reducer } from "../src/engine/reducer";
 import { planetColonizeSet, planetTerraformSet } from "../src/engine/rules";
-import { mulberry32, shuffleInPlace } from "../src/engine/rng";
 import { newGame } from "../src/engine/setup";
 import type { Core, GameState } from "../src/engine/types";
 
@@ -39,7 +38,7 @@ type Variant = typeof variants[number];
 function playMatch(coreP0: Core, coreP1: Core, seed: number, variant: Variant, trace = false) {
   const recycle = variant === "recycle" || variant === "combined";
   const reserve = variant === "reserve" || variant === "combined";
-  let state = newGame("VS_AI", coreP0, coreP1, seed, { coreSize });
+  let state = newGame("VS_AI", coreP0, coreP1, seed, { coreSize, recycleDiscards: recycle });
   let checkedTurn = 0;
   let turnsWithoutPlacement = 0;
   let fullBoardTurns = 0;
@@ -65,12 +64,6 @@ function playMatch(coreP0: Core, coreP1: Core, seed: number, variant: Variant, t
     let next: GameState;
     switch (move?.type) {
       case "DRAW_2":
-        if (recycle && state.bag.length < DRAW_N && state.discard.length > 0) {
-          const shuffled = shuffleInPlace([...state.discard], mulberry32(seed ^ state.turn));
-          state = { ...state, discard: [], bag: [...shuffled, ...state.bag] };
-        }
-        next = reducer(state, move);
-        break;
       case "PLAY_TERRAFORM":
       case "PLAY_COLONIZE":
       case "PLAY_IMPACT":

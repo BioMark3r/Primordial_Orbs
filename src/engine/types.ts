@@ -58,6 +58,7 @@ export interface GameState {
   seed: number;
   handCap?: number;
   coreSize?: number;
+  recycleDiscards?: boolean;
   phase: Phase;
   turn: number;          // increments each player turn
   active: 0 | 1;
