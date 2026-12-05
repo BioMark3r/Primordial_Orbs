@@ -1,9 +1,10 @@
 import {
   chooseNextIntentByDifficulty,
+  findEmptySlots,
   listValidColonizePlacements,
   listValidTerraformPlacements,
 } from "../src/ai/basicAi";
-import { DRAW_N, MAX_PLANET_SLOTS, MIN_PLANET_SLOTS, MVP_PLANET_SLOTS } from "../src/engine/constants";
+import { COLONIZE_REQ, DRAW_N, MAX_PLANET_SLOTS, MIN_PLANET_SLOTS, MVP_PLANET_SLOTS } from "../src/engine/constants";
 import { reducer } from "../src/engine/reducer";
 import { planetColonizeSet, planetTerraformSet } from "../src/engine/rules";
 import { mulberry32, shuffleInPlace } from "../src/engine/rng";
@@ -32,7 +33,25 @@ function snapshot(state: GameState) {
   };
 }
 
-function playMatch(coreP0: Core, coreP1: Core, seed: number, recycle: boolean, trace = false) {
+const variants = ["baseline", "recycle", "reserve", "combined"] as const;
+type Variant = typeof variants[number];
+
+function ascensionCapacity(state: GameState, player: 0 | 1): number {
+  const terrain = planetTerraformSet(state, player);
+  const colonies = planetColonizeSet(state, player);
+  const currentTerrainTypes = terrain.size;
+  if (!colonies.has("PLANT")) {
+    terrain.add("LAND");
+    terrain.add("WATER");
+  }
+  const neededTerrainTypes = colonies.has("HIGH_TECH") ? terrain.size : Math.max(3, terrain.size);
+  const missingColonies = Object.keys(COLONIZE_REQ).length - colonies.size;
+  return findEmptySlots(state, player).length - missingColonies - (neededTerrainTypes - currentTerrainTypes);
+}
+
+function playMatch(coreP0: Core, coreP1: Core, seed: number, variant: Variant, trace = false) {
+  const recycle = variant === "recycle" || variant === "combined";
+  const reserve = variant === "reserve" || variant === "combined";
   let state = newGame("VS_AI", coreP0, coreP1, seed, { coreSize });
   let checkedTurn = 0;
   let turnsWithoutPlacement = 0;
@@ -52,7 +71,11 @@ function playMatch(coreP0: Core, coreP1: Core, seed: number, recycle: boolean, t
       }
     }
 
-    const move = chooseNextIntentByDifficulty(state, player, "BALANCED", "HARD");
+    const capacity = reserve && state.phase === "PLAY" ? ascensionCapacity(state, player) : 0;
+    const move = chooseNextIntentByDifficulty(state, player, "BALANCED", "HARD", reserve ? (intent) => {
+      const after = reducer(state, intent);
+      return ascensionCapacity(after, player) >= Math.min(0, capacity);
+    } : undefined);
     let next: GameState;
     switch (move?.type) {
       case "DRAW_2":
@@ -100,7 +123,13 @@ const pairings = cores.flatMap((first) => cores.map((second) => ({
   first, second,
   matches: Array.from({ length: seedsPerMatchup }, (_, index) => {
     const seed = index + 1;
-    return { seed, baseline: playMatch(first, second, seed, false), recycle: playMatch(first, second, seed, true) };
+    return {
+      seed,
+      baseline: playMatch(first, second, seed, "baseline"),
+      recycle: playMatch(first, second, seed, "recycle"),
+      reserve: playMatch(first, second, seed, "reserve"),
+      combined: playMatch(first, second, seed, "combined"),
+    };
   }),
 })));
 
@@ -132,15 +161,17 @@ function stats(matches: Match[]) {
 }
 
 console.log(`Hard Balanced CPU mirror matches with ${coreSize} planet slots. ${seedsPerMatchup} paired seeds per matchup, ${turnLimit}-turn cap.`);
-console.log("Experiment only: shuffle the discard pile into the bag when fewer than two orbs remain.");
+console.log("Simulator policies: refill from discard below two orbs, reserve space for Ascension, or apply both.");
 const all = pairings.flatMap(({ first, second, matches }) => matches.map((match) => ({ first, second, ...match })));
-console.table((["baseline", "recycle"] as const).map((variant) => ({
+console.table(variants.map((variant) => ({
   variant,
   ...stats(all.map((match) => match[variant])),
 })));
-const converted = all.filter((match) => match.baseline.result === "turn cap" && typeof match.recycle.result === "number").length;
-const regressed = all.filter((match) => typeof match.baseline.result === "number" && match.recycle.result === "turn cap").length;
-console.log(`Paired results: ${converted} capped matches became wins, ${regressed} wins became capped matches.`);
+for (const variant of variants.slice(1)) {
+  const converted = all.filter((match) => match.baseline.result === "turn cap" && typeof match[variant].result === "number").length;
+  const regressed = all.filter((match) => typeof match.baseline.result === "number" && match[variant].result === "turn cap").length;
+  console.log(`${variant}: ${converted} capped matches became wins, ${regressed} wins became capped matches.`);
+}
 console.table(pairings.map(({ first, second, matches }) => {
   const baseline = stats(matches.map((match) => match.baseline));
   const recycle = stats(matches.map((match) => match.recycle));
@@ -148,15 +179,17 @@ console.table(pairings.map(({ first, second, matches }) => {
     first, second,
     baselineWins: baseline.firstWins + baseline.secondWins,
     recycleWins: recycle.firstWins + recycle.secondWins,
+    reserveWins: matches.filter((match) => typeof match.reserve.result === "number").length,
+    combinedWins: matches.filter((match) => typeof match.combined.result === "number").length,
     baselineBlockedPct: baseline.blockedPct,
     recycleBlockedPct: recycle.blockedPct,
   };
 }));
 
 const representative = [
-  { label: "converted", match: all.find((m) => m.baseline.result === "turn cap" && typeof m.recycle.result === "number") },
-  { label: "regressed", match: all.find((m) => typeof m.baseline.result === "number" && m.recycle.result === "turn cap") },
-  { label: "still capped", match: all.find((m) => m.baseline.result === "turn cap" && m.recycle.result === "turn cap") },
+  { label: "converted", match: all.find((m) => m.baseline.result === "turn cap" && typeof m.reserve.result === "number") },
+  { label: "regressed", match: all.find((m) => typeof m.baseline.result === "number" && m.reserve.result === "turn cap") },
+  { label: "still capped", match: all.find((m) => m.baseline.result === "turn cap" && m.reserve.result === "turn cap") },
 ];
 
 for (const { label, match } of representative) {
@@ -164,7 +197,7 @@ for (const { label, match } of representative) {
   const { first, second, seed } = match;
   console.log(JSON.stringify({
     label, first, second, seed,
-    baseline: playMatch(first, second, seed, false, true),
-    recycle: playMatch(first, second, seed, true, true),
+    baseline: playMatch(first, second, seed, "baseline", true),
+    reserve: playMatch(first, second, seed, "reserve", true),
   }));
 }

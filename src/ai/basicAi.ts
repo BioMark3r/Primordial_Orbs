@@ -11,6 +11,8 @@ import {
 
 type Placement = { handIndex: number; slotIndex: number };
 type ImpactPlay = { handIndex: number; target: 0 | 1; impact: Impact };
+type PlacementIntent = Extract<ActionIntent, { type: "PLAY_TERRAFORM" | "PLAY_COLONIZE" }>;
+
 type Candidate = { intent: ActionIntent; score: number; priority: number };
 
 type Weights = {
@@ -266,7 +268,7 @@ function scoreMove(state: GameState, aiPlayer: 0 | 1, move: ActionIntent, person
   return score;
 }
 
-function rankCandidates(state: GameState, aiPlayer: 0 | 1, personality: AiPersonality, hardLookahead = false): Candidate[] {
+function rankCandidates(state: GameState, aiPlayer: 0 | 1, personality: AiPersonality, hardLookahead = false, allowPlacement?: (intent: PlacementIntent) => boolean): Candidate[] {
   const ctx = buildValidationContext(state, aiPlayer);
   const terraformPlacements = listValidTerraformPlacements(state, aiPlayer);
   const colonizePlacements = listValidColonizePlacements(state, aiPlayer);
@@ -276,11 +278,13 @@ function rankCandidates(state: GameState, aiPlayer: 0 | 1, personality: AiPerson
 
   colonizePlacements.forEach((move) => {
     const intent: ActionIntent = { type: "PLAY_COLONIZE", handIndex: move.handIndex, slotIndex: move.slotIndex };
+    if (allowPlacement && !allowPlacement(intent)) return;
     candidates.push({ intent, score: scoreMove(state, aiPlayer, intent, personality, hardLookahead), priority: 3 });
   });
 
   terraformPlacements.forEach((move) => {
     const intent: ActionIntent = { type: "PLAY_TERRAFORM", handIndex: move.handIndex, slotIndex: move.slotIndex };
+    if (allowPlacement && !allowPlacement(intent)) return;
     candidates.push({ intent, score: scoreMove(state, aiPlayer, intent, personality, hardLookahead), priority: 1 });
   });
 
@@ -337,11 +341,12 @@ function chooseHeuristicMove(
   aiPlayer: 0 | 1,
   personality: AiPersonality,
   hardLookahead: boolean,
+  allowPlacement?: (intent: PlacementIntent) => boolean,
 ): ActionIntent | null {
   const ctx = buildValidationContext(state, aiPlayer);
   if (state.phase !== "PLAY") return null;
 
-  const ranked = rankCandidates(state, aiPlayer, personality, hardLookahead);
+  const ranked = rankCandidates(state, aiPlayer, personality, hardLookahead, allowPlacement);
   if (ranked.length === 0) {
     if (validateIntent(state, { type: "END_PLAY" }, ctx).ok) return { type: "END_PLAY" };
     return validateIntent(state, { type: "ADVANCE" }, ctx).ok ? { type: "ADVANCE" } : null;
@@ -358,6 +363,7 @@ export function chooseNextIntentByDifficulty(
   aiPlayer: 0 | 1,
   personality: AiPersonality,
   difficulty: AiDifficulty,
+  allowPlacement?: (intent: PlacementIntent) => boolean,
 ): ActionIntent | null {
   const ctx = buildValidationContext(state, aiPlayer);
   if (state.active !== aiPlayer || state.phase === "GAME_OVER") return null;
@@ -369,7 +375,7 @@ export function chooseNextIntentByDifficulty(
   }
 
   if (difficulty === "EASY") return chooseNextIntentEasy(state, aiPlayer);
-  if (difficulty === "HARD") return chooseHeuristicMove(state, aiPlayer, personality, true);
+  if (difficulty === "HARD") return chooseHeuristicMove(state, aiPlayer, personality, true, allowPlacement);
 
   const normalMove = chooseHeuristicMove(state, aiPlayer, personality, false);
   if (normalMove) return normalMove;
