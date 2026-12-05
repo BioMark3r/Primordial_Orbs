@@ -1,4 +1,4 @@
-import { chooseNextIntentByDifficulty } from "./basicAi";
+import { chooseNextIntentByDifficulty, reserveAscensionSlots } from "./basicAi";
 import type { AiContext } from "./aiTypes";
 import type { ActionIntent } from "../ui/utils/actionValidation";
 
@@ -53,6 +53,7 @@ export function createAiRunner(ctx: AiContext) {
         ctx.ai.player,
         ctx.ai.personality,
         ctx.ai.difficulty,
+        ctx.ai.difficulty === "HARD" && state.phase === "PLAY" ? reserveAscensionSlots(state, ctx.ai.player) : undefined,
       );
 
       if (intent === null) {
