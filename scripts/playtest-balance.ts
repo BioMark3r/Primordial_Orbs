@@ -1,10 +1,10 @@
 import {
   chooseNextIntentByDifficulty,
-  findEmptySlots,
+  reserveAscensionSlots,
   listValidColonizePlacements,
   listValidTerraformPlacements,
 } from "../src/ai/basicAi";
-import { COLONIZE_REQ, DRAW_N, MAX_PLANET_SLOTS, MIN_PLANET_SLOTS, MVP_PLANET_SLOTS } from "../src/engine/constants";
+import { DRAW_N, MAX_PLANET_SLOTS, MIN_PLANET_SLOTS, MVP_PLANET_SLOTS } from "../src/engine/constants";
 import { reducer } from "../src/engine/reducer";
 import { planetColonizeSet, planetTerraformSet } from "../src/engine/rules";
 import { mulberry32, shuffleInPlace } from "../src/engine/rng";
@@ -36,19 +36,6 @@ function snapshot(state: GameState) {
 const variants = ["baseline", "recycle", "reserve", "combined"] as const;
 type Variant = typeof variants[number];
 
-function ascensionCapacity(state: GameState, player: 0 | 1): number {
-  const terrain = planetTerraformSet(state, player);
-  const colonies = planetColonizeSet(state, player);
-  const currentTerrainTypes = terrain.size;
-  if (!colonies.has("PLANT")) {
-    terrain.add("LAND");
-    terrain.add("WATER");
-  }
-  const neededTerrainTypes = colonies.has("HIGH_TECH") ? terrain.size : Math.max(3, terrain.size);
-  const missingColonies = Object.keys(COLONIZE_REQ).length - colonies.size;
-  return findEmptySlots(state, player).length - missingColonies - (neededTerrainTypes - currentTerrainTypes);
-}
-
 function playMatch(coreP0: Core, coreP1: Core, seed: number, variant: Variant, trace = false) {
   const recycle = variant === "recycle" || variant === "combined";
   const reserve = variant === "reserve" || variant === "combined";
@@ -71,11 +58,10 @@ function playMatch(coreP0: Core, coreP1: Core, seed: number, variant: Variant, t
       }
     }
 
-    const capacity = reserve && state.phase === "PLAY" ? ascensionCapacity(state, player) : 0;
-    const move = chooseNextIntentByDifficulty(state, player, "BALANCED", "HARD", reserve ? (intent) => {
-      const after = reducer(state, intent);
-      return ascensionCapacity(after, player) >= Math.min(0, capacity);
-    } : undefined);
+    const move = chooseNextIntentByDifficulty(
+      state, player, "BALANCED", "HARD",
+      reserve && state.phase === "PLAY" ? reserveAscensionSlots(state, player) : undefined,
+    );
     let next: GameState;
     switch (move?.type) {
       case "DRAW_2":

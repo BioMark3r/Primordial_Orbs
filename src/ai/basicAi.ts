@@ -1,3 +1,5 @@
+import { COLONIZE_REQ } from "../engine/constants";
+import { planetColonizeSet, planetTerraformSet } from "../engine/rules";
 import { reducer } from "../engine/reducer";
 import type { Action, GameState, Impact } from "../engine/types";
 import type { AiDifficulty, AiPersonality } from "./aiTypes";
@@ -356,6 +358,24 @@ function chooseHeuristicMove(
   const topMoves = ranked.filter((candidate) => topScore - candidate.score <= 1.5).slice(0, 3);
   const picked = hardLookahead ? topMoves[0] : chooseRandom(topMoves) ?? topMoves[0];
   return picked?.intent ?? null;
+}
+
+function ascensionCapacity(state: GameState, player: 0 | 1): number {
+  const terrain = planetTerraformSet(state, player);
+  const colonies = planetColonizeSet(state, player);
+  const currentTerrainTypes = terrain.size;
+  if (!colonies.has("PLANT")) {
+    terrain.add("LAND");
+    terrain.add("WATER");
+  }
+  const neededTerrainTypes = colonies.has("HIGH_TECH") ? terrain.size : Math.max(3, terrain.size);
+  const missingColonies = Object.keys(COLONIZE_REQ).length - colonies.size;
+  return findEmptySlots(state, player).length - missingColonies - (neededTerrainTypes - currentTerrainTypes);
+}
+
+export function reserveAscensionSlots(state: GameState, player: 0 | 1): (intent: PlacementIntent) => boolean {
+  const minimum = Math.min(0, ascensionCapacity(state, player));
+  return (intent) => ascensionCapacity(reducer(state, intent), player) >= minimum;
 }
 
 export function chooseNextIntentByDifficulty(
